@@ -1,0 +1,1186 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Trading </title>
+
+<!-- Lightweight Charts -->
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.0.0/dist/lightweight-charts.standalone.production.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/tailwindcss@2/dist/tailwind.min.css" rel="stylesheet">
+
+<style>
+/* =========================
+   THEME & RESET
+   ========================= */
+:root{
+  --bg:#07121a; --panel:#0b1220; --muted:#8aa0c6;
+  --up:#10b981; --down:#ef4444; --accent:#2563eb; --accent2:#7c3aed;
+  --radius:14px;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--bg);color:#e6eef9;font-family:Inter,Arial,system-ui; -webkit-font-smoothing:antialiased}
+a{color:inherit}
+
+/* =========================
+   LAYOUT
+   ========================= */
+header{background:#0d1428;padding:10px;position:sticky;top:0;z-index:60;border-bottom:1px solid rgba(255,255,255,0.02)}
+.container{max-width:1400px;margin:0 auto;display:flex;align-items:center;justify-content:space-between}
+.logoBox{display:flex;align-items:center;gap:12px}
+.logoMark{width:48px;height:40px;border-radius:12px;background:linear-gradient(90deg,var(--accent),var(--accent2));display:flex;align-items:center;justify-content:center;font-weight:900}
+.logoMark::after{content:"₿"; color:#fff2}
+
+/* main grid */
+.page{max-width:1400px;margin:12px auto;padding:12px;display:grid;grid-template-columns:1fr 420px;gap:16px;align-items:start}
+@media (max-width:1200px){ .page{grid-template-columns:1fr; padding:8px} .sidebar{position:static; width:100%} }
+
+/* cards */
+.card{background:var(--panel);border-radius:var(--radius);padding:12px;box-shadow:0 10px 30px rgba(2,6,23,.25)}
+
+.chart-wrap{position:relative}
+#chart{height:560px;border-radius:8px;overflow:hidden}
+
+/* price box */
+.price-box{position:absolute;left:18px;top:18px;background:rgba(8,12,20,.9);backdrop-filter:blur(6px);padding:12px;border-radius:10px;z-index:50;box-shadow:0 8px 30px rgba(2,6,23,.6)}
+.price-box .p-now{font-weight:900;font-size:18px}
+
+/* timer pill */
+#timerBig{position:absolute;right:18px;top:18px;background:linear-gradient(90deg,#0ea5ff,#6366f1);padding:8px 12px;border-radius:999px;font-weight:900;z-index:60;box-shadow:0 12px 36px rgba(2,6,23,.55)}
+
+.price-tag{position:absolute;right:0;top:50%;transform:translateY(-50%);padding:6px 10px;background:#152532;color:#fff;border-top-left-radius:8px;border-bottom-left-radius:8px;border:1px solid #28475c;font-weight:700;z-index:40}
+
+/* betting sidebar */
+.sidebar{position:relative}
+.side-toggle{display:flex;border-radius:10px;background:linear-gradient(180deg,#061a2a,#071428);padding:6px;gap:8px}
+.side-toggle button{flex:1;border-radius:10px;padding:14px 8px;font-weight:900;border:0;cursor:pointer}
+#btnUp{background:linear-gradient(180deg,var(--up),#0b8a58);color:#fff}
+#btnDown{background:linear-gradient(180deg,var(--down),#c0262e);color:#fff}
+
+/* percentages bar */
+.sentiment{display:flex;gap:8px;align-items:center;padding:8px;border-radius:10px;background:linear-gradient(90deg,#07121a,#071428);box-shadow:inset 0 -1px 0 rgba(255,255,255,.02)}
+.sent-label{min-width:80px;text-align:center;font-weight:900}
+.sent-bar{flex:1;height:12px;border-radius:999px;background:#09131a;position:relative;overflow:hidden}
+.sent-fill-buy{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#10b981,#059669);width:50%;transition:width .18s linear}
+.sent-fill-sell{position:absolute;right:0;top:0;bottom:0;background:linear-gradient(90deg,#ef4444,#b91c1c);width:50%;transition:width .18s linear}
+
+/* chips */
+.quick-amounts{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.amount{padding:10px;border-radius:8px;background:linear-gradient(180deg,#111827,#0b1220);font-weight:800;cursor:pointer;border:1px solid #223242}
+
+/* bet row */
+.bet-row{display:flex;gap:8px;align-items:center;margin-top:10px}
+.money{padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.04);background:linear-gradient(180deg,rgba(255,255,255,.02),transparent);color:#e6eef9}
+
+/* history dots */
+.history50{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.dot{width:12px;height:12px;border-radius:50%}
+.dot.win{background:linear-gradient(90deg,#22c55e,#10b981);border:1px solid rgba(0,0,0,.06)}
+.dot.lose{background:linear-gradient(90deg,#ef4444,#c0262e);border:1px solid rgba(0,0,0,.06)}
+.dot.empty{background:rgba(255,255,255,0.02);border:1px dashed rgba(255,255,255,0.03)}
+.history-label{color:#9aa6b8;margin-left:8px}
+
+/* floating feed (moved to bottom-right per request) */
+.feed-right{
+  position:fixed; right:18px; bottom:18px; width:320px; z-index:9999;
+  display:flex; flex-direction:column; gap:8px;
+}
+.feed-card{background:var(--panel); border-radius:12px; padding:8px; box-shadow:0 10px 30px rgba(2,6,23,.3); overflow:hidden}
+.feed-header{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.03); margin-bottom:8px}
+.feed-list{max-height:220px;overflow:auto;padding-right:6px}
+.feed-item{display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:10px;background:rgba(255,255,255,0.02);margin-bottom:8px;font-size:13px}
+.feed-item .meta{display:flex;flex-direction:column}
+.feed-item .name{font-weight:800}
+.feed-item .time{color:#94a3b8;font-size:12px;margin-top:6px}
+.feed-item .dot{width:10px;height:10px;border-radius:50%;margin-right:8px}
+.feed-item .dot.buy{background:var(--up)}
+.feed-item .dot.sell{background:var(--down)}
+
+/* toast middle */
+#toastCenter{position:fixed;left:50%;top:40%;transform:translate(-50%,-50%) scale(.98);padding:18px 22px;border-radius:16px;border:1px solid rgba(255,255,255,.06);background:rgba(10,20,28,.85);backdrop-filter:blur(6px);font-size:18px;font-weight:900;text-align:center;opacity:0;pointer-events:none;z-index:10000;box-shadow:0 40px 120px rgba(0,0,0,.45)}
+#toastCenter.show{opacity:1;transform:translate(-50%,-50%) scale(1);transition:.18s ease}
+
+/* result overlay */
+#resultOverlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:10001;perspective:1200px}
+.res-box{width:60vw;max-width:720px;height:33vh;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:900;font-size:42px;transform-style:preserve-3d}
+.res-win{background:linear-gradient(180deg,#16a34a,#059669);color:#eafff0;box-shadow:0 40px 120px rgba(5,166,101,.18),0 8px 40px rgba(10,20,10,.45)}
+.res-lose{background:linear-gradient(180deg,#ef4444,#b91c1c);color:#fff2f2;box-shadow:0 40px 120px rgba(185,28,28,.12),0 8px 40px rgba(20,10,10,.45)}
+
+/* small helpers */
+.muted{color:#9aa6b8}
+.ghost{opacity:.95;font-size:13px}
+.tx-list{max-height:200px;overflow:auto;margin-top:8px}
+.tx-item{display:flex;justify-content:space-between;padding:10px;border-radius:12px;background:rgba(255,255,255,0.02);margin-bottom:8px}
+.status-pending{color:#f59e0b;font-weight:800}
+.status-done{color:#22c55e;font-weight:800}
+
+/* scrollbar aesthetics for feed */
+.feed-list::-webkit-scrollbar{width:8px}
+.feed-list::-webkit-scrollbar-thumb{background:#14222c;border-radius:6px}
+
+/* ensure chart occupies plenty of width when right sidebar feed removed */
+.chart-wrap.wide{margin-left:0}
+</style>
+</head>
+<body>
+
+<!-- ================= HEADER ================= -->
+<header>
+  <div class="container">
+    <div class="logoBox">
+      <div class="logoMark"></div>
+      <div style="font-weight:900">SÀN ĐẦU TƯ SỐ 1 VIỆT NAM</div>
+    </div>
+
+    <div style="display:flex;gap:12px;align-items:center">
+      <div style="border-radius:18px;padding:6px;background:linear-gradient(90deg,#38bdf8,#6366f1);">
+        <div style="background:#0d1428;border-radius:12px;padding:8px 12px;display:flex;align-items:center;gap:8px">
+          <div id="rankText">—</div>
+          <div style="width:1px;height:22px;background:rgba(255,255,255,.04)"></div>
+          <div class="muted">Số dư</div>
+          <div id="balanceText" style="font-weight:900;margin-left:6px">0 đ</div>
+        </div>
+      </div>
+
+      <!-- single Nạp & Rút buttons (only one of each) -->
+      <button class="navbtn small" id="openDepHeader">Nạp</button>
+      <button class="navbtn small" id="openWitHeader">Rút</button>
+
+      <!-- google login indicator (placeholder) -->
+      <div id="authBox" style="margin-left:8px"></div>
+    </div>
+  </div>
+</header>
+
+<!-- ================= MODALS: DEPOSIT & WITHDRAW ================ -->
+<!-- Deposit modal -->
+<div id="modalDep" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:10000">
+  <div style="background:var(--panel);padding:18px;border-radius:12px;width:520px;max-width:96%">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>Nạp tiền</h3>
+      <button id="closeDep" class="navbtn small">Đóng</button>
+    </div>
+
+    <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:10px;background:rgba(255,255,255,0.02)">
+        <div>
+          <div class="muted">Ngân hàng</div>
+          <div style="font-weight:800">MB BANK</div>
+        </div>
+        <div style="text-align:right">
+          <div class="muted">STK</div>
+          <div style="font-weight:900" id="stkNumber">1108111111</div>
+        </div>
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-radius:10px;background:rgba(255,255,255,0.02)">
+        <div>
+          <div class="muted">Tên</div>
+          <div style="font-weight:800">DINH DUY QUANG</div>
+        </div>
+        <div>
+          <button id="copyStk" class="navbtn small" style="background:linear-gradient(90deg,#f59e0b,#fbbf24);color:#06112b">Sao chép STK</button>
+        </div>
+      </div>
+
+      <div style="padding:8px;border-radius:10px;background:rgba(255,255,255,0.02)">
+        <div class="muted" style="margin-bottom:8px">Mệnh giá nhanh  </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px">
+          <button class="navbtn small dep-chip" data-amt="1000">10k</button>
+          <button class="navbtn small dep-chip" data-amt="50000">50k</button>
+          <button class="navbtn small dep-chip" data-amt="100000">100k</button>
+          <button class="navbtn small dep-chip" data-amt="500000">500k</button>
+          <button class="navbtn small dep-chip" data-amt="10000000">10tr</button>
+          <button class="navbtn small dep-chip" data-amt="100000000">100tr</button>
+          <button class="navbtn small dep-chip" data-amt="500000000">500tr</button>
+          <button class="navbtn small dep-chip" data-amt="allin"></button>
+        </div>
+        <input id="depAmount" class="money" placeholder="Số tiền (VND)" style="margin-top:8px" />
+      </div>
+
+      <div style="padding:8px;border-radius:10px;background:rgba(255,255,255,0.02)">
+        <div class="muted">Tải ảnh biên lai (bắt buộc)</div>
+        <input id="depFile" type="file" accept="image/*" style="margin-top:6px" />
+        <img id="depPreview" style="display:none;margin-top:8px;max-height:160px;border-radius:8px" />
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end">
+        <button id="depSubmit" class="navbtn" style="background:linear-gradient(90deg,#16a34a,#059669);color:#fff">Gửi yêu cầu nạp</button>
+        <button id="depCancel" class="navbtn small">Huỷ</button>
+      </div>
+
+      <div>
+        <h4>Danh sách yêu cầu nạp</h4>
+        <div id="depList" class="tx-list"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Withdraw modal -->
+<div id="modalWit" style="display:none;position:fixed;inset:0;align-items:center;justify-content:center;background:rgba(0,0,0,.5);z-index:10000">
+  <div style="background:var(--panel);padding:18px;border-radius:12px;width:520px;max-width:96%">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3>Rút tiền</h3>
+      <button id="closeWit" class="navbtn small">Đóng</button>
+    </div>
+
+    <div style="margin-top:12px;display:grid;grid-template-columns:1fr;gap:8px">
+      <input id="wBank" class="money" placeholder="Tên ngân hàng" />
+      <input id="wAcc" class="money" placeholder="Số tài khoản" />
+      <input id="wName" class="money" placeholder="Tên chủ tài khoản" />
+      <input id="wAmount" class="money" placeholder="Số tiền (VND)" />
+      <div style="display:flex;gap:8px">
+        <button id="wBtn" class="navbtn" style="background:linear-gradient(90deg,#ef4444,#c0262e);color:#fff">Tạo lệnh rút</button>
+        <button id="wCancel" class="navbtn small">Huỷ</button>
+      </div>
+    </div>
+
+    <div style="margin-top:12px">
+      <h4>Danh sách rút</h4>
+      <div id="witList" class="tx-list"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MAIN PAGE (chart + sidebar) ================= -->
+<div class="page" id="mainPage">
+
+  <!-- LEFT: chart + controls -->
+  <div>
+    <div class="card chart-wrap" id="chartCard">
+      <div id="chart" aria-label="Biểu đồ giá"></div>
+
+      <!-- price box -->
+      <div class="price-box">
+        <div class="muted">Cặp: BTC</div>
+        <div class="p-now" id="pxNowBox">- đ</div>
+        <div style="margin-top:6px"><span class="muted">Tăng/Giảm</span> <span id="pxDiffBox" style="margin-left:8px">-</span></div>
+      </div>
+
+      <!-- timer -->
+      <div id="timerBig"><span id="timerRing">60</span> s</div>
+
+      <!-- price tag (right scale) -->
+      <div class="price-tag" id="priceTag">0</div>
+    </div>
+
+    <div style="height:12px"></div>
+
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <strong>Phiên</strong>
+          <div style="font-size:13px;color:#9aa6b8">THỜI GIAN RA KẾT QUẢ: <span id="roundBadge"></span></div>
+        </div>
+        <div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <div class="muted">Hiển thị nến:</div>
+            <div id="visibleCount" style="font-weight:900">100</div>
+          </div>
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div style="height:8px;background:rgba(255,255,255,0.06);border-radius:999px;margin-top:8px">
+        <div id="roundProgress" style="height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--up))"></div>
+      </div>
+
+      <div style="margin-top:12px" class="card" aria-hidden="false">
+        <div style="display:flex;align-items:center;gap:12px">
+          <div style="width:100px">Mật </div>
+          <div style="flex:1" title="Điều chỉnh khoảng cách giữa các cây nến (px)">
+            <input id="barSlider" type="range" min="2" max="30" value="12" class="slider" />
+          </div>
+          <div style="width:64px;text-align:right"><span id="barValue">12</span> px</div>
+        </div>
+        <div style="margin-top:8px;font-size:12px;color:#9aa6b8">Đang hiển thị: <span id="candlesShown">100</span> cây nến gần nhất</div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="card">
+        <h3>Lịch sử 50 phiên gần nhất</h3>
+        <div class="history50" id="last50"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: betting panel -->
+  <aside class="sidebar">
+    <div class="card bet-controls">
+      <h3 style="margin:0">TỶ LỆ PHIÊN</h3>
+
+      <div class="sentiment" id="sentimentBox" style="margin-top:8px">
+        <div class="sent-label" id="buyLabel">TĂNG 50%</div>
+        <div class="sent-bar"><div class="sent-fill-buy" id="buyFill"></div><div class="sent-fill-sell" id="sellFill"></div></div>
+        <div class="sent-label" id="sellLabel">GIẢM 50%</div>
+      </div>
+
+      <div class="side-toggle" role="tablist" aria-label="Chọn hướng cược" style="margin-top:8px">
+        <button id="btnUp" aria-pressed="false">TĂNG</button>
+        <button id="btnDown" aria-pressed="false">GIẢM</button>
+      </div>
+
+      <div class="quick-amounts" style="margin-top:8px">
+        <div class="amount" data-amt="10000">10k</div>
+        <div class="amount" data-amt="50000">50k</div>
+        <div class="amount" data-amt="100000">100k</div>
+        <div class="amount" data-amt="500000">500k</div>
+        <div class="amount" data-amt="1000000">1tr</div>
+        <div class="amount" data-amt="10000000">10tr</div>
+        <div class="amount" data-amt="50000000">50tr</div>
+        <div class="amount" data-amt="allin">All-in</div>
+      </div>
+
+      <div class="bet-row">
+        <input id="betAmount" class="money" placeholder="Số tiền cược" style="flex:1" />
+        <button id="placeUp" class="navbtn place" style="background:linear-gradient(90deg,var(--up),#059669);color:#fff"></button>
+        <button id="placeDown" class="navbtn place" style="background:linear-gradient(90deg,var(--down),#c0262e);color:#fff"></button>
+      </div>
+
+      <div id="myBetLine" style="color:#9aa6b8;margin-top:8px">Bạn chưa đặt cược</div>
+
+      <div style="height:8px"></div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div style="font-weight:900" 
+        </div>
+        <div>
+          <!-- open modal buttons (header also has single buttons) -->
+          <button id="openDep2" class="navbtn 
+          <button id="openWit2" class="navbtn 
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div>
+        <h4 style="margin:0 0 8px 0"></h4>
+        <div class="feed-card" style="padding:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <div style="font-weight:800">Lệnh gần đây</div>
+            <div class="muted" id="feedClock">--:--:--</div>
+          </div>
+          <!-- This right panel feed will be hidden for more chart space (see script) -->
+          <div class="feed-list" id="playersList" aria-live="polite" style="max-height:220px"></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<!-- ================= RIGHT BOTTOM SMALL FEED (moved to bottom-right) =============== -->
+<div class="feed-right" id="feedRightWrap" aria-hidden="false">
+  <div class="feed-card" style="width:320px">
+    <div class="feed-header"><div style="font-weight:900">Người vào lệnh tăng giảm</div><div class="muted" id="feedClockRight">--:--</div></div>
+    <div class="feed-list" id="feedRightList"></div>
+  </div>
+</div>
+
+<!-- toast center -->
+<div id="toastCenter"></div>
+
+<!-- result overlay -->
+<div id="resultOverlay"><div id="resultBox" class="res-box res-win"><div id="resTitle">THẮNG</div><div id="resAmt" style="font-size:26px;margin-top:6px">+0 đ</div><div id="resSub" style="font-size:18px;margin-top:8px">Kết quả: TĂNG</div></div></div>
+
+<!-- notifications left (deposit/withdraw small notifications) -->
+<div id="notifWrapper" style="position:fixed;left:18px;top:18px;z-index:99999"></div>
+
+<!-- ================= JAVASCRIPT ================= -->
+<script>
+/*
+  Updated full single-file app.
+  Changes: players feed is shown bottom-right (.feed-right) per user's request.
+  All other behavior preserved: chart, betting, deposit/withdraw, live candles, 100-candle dense view.
+*/
+
+/* ===================== Utilities ===================== */
+const $ = id => document.getElementById(id);
+const fmt = v => (v===null||v===undefined) ? '' : Number(v).toLocaleString('vi-VN');
+const rand = (a,b) => Math.floor(Math.random()*(b-a+1))+a;
+const coin = ()=> Math.random()<0.5;
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function human(x){ return Number(x).toLocaleString('vi-VN') + ' đ'; }
+
+/* timer manager */
+const timers = new Set();
+function setI(fn, ms){ const id = setInterval(fn, ms); timers.add(id); return id; }
+function clearI(id){ if(!id) return; clearInterval(id); timers.delete(id); }
+function setT(fn, ms){ const id = setTimeout(()=>{ timers.delete(id); fn(); }, ms); timers.add(id); return id; }
+function clearAllTimers(){ for(const id of Array.from(timers)){ clearInterval(id); clearTimeout(id); } timers.clear(); }
+
+/* ===================== CHART SETUP ===================== */
+const chartEl = $('chart');
+const chart = LightweightCharts.createChart(chartEl, {
+  layout:{ background:{ color:'#07121a' }, textColor:'#cfe8ff' },
+  grid:{ vertLines:{ color:'rgba(255,255,255,0.03)' }, horzLines:{ color:'rgba(255,255,255,0.03)' } },
+  rightPriceScale: { borderColor: '#0e1620', visible: true },
+  timeScale: { timeVisible:true, secondsVisible:true, rightOffset:0, fixLeftEdge:true },
+  crosshair: { mode: LightweightCharts.CrosshairMode.Normal }
+});
+const series = chart.addCandlestickSeries({
+  upColor:'#00e676', downColor:'#ff4d6d',
+  borderUpColor:'#00c85a', borderDownColor:'#ff3b5a',
+  wickUpColor:'#00e676', wickDownColor:'#ff4d6d'
+});
+series.applyOptions({ borderVisible:true, wickVisible:true });
+
+/* state */
+let candles = [];    // array of candle objects
+let lastResults = []; // boolean up/down for last 100
+let balance = 0;
+let roundIndex = 1;
+let roundBets = []; // current round bets
+let live = { sec:null, obj:null, ticks:0, intervalId:null };
+const MAX_PLAYERS = 10;
+
+/* seed initial candles */
+function seedCandles(count=500){
+  const now = Math.floor(Date.now()/1000);
+  let p = 2650000000;
+  candles = [];
+  for(let i=count;i>0;i--){
+    const t = now - i*60;
+    p += (coin()?1:-1) * rand(1000,15000);
+    const o = p;
+    const c = p + (coin()?rand(1000,10000):-rand(1000,10000));
+    const h = Math.max(o,c) + rand(0,5000);
+    const l = Math.min(o,c) - rand(0,5000);
+    candles.push({ time:t, open:o, high:h, low:l, close:c });
+  }
+  series.setData(candles);
+}
+seedCandles(500);
+
+/* apply dense spacing so ~100 candles shown */
+function applyDense100(){
+  const width = chartEl.clientWidth || (window.innerWidth*0.6);
+  let spacing = Math.floor(width / 100);
+  spacing = clamp(spacing, 2, 18);
+  chart.applyOptions({ timeScale: { barSpacing: spacing, rightOffset:0, fixLeftEdge:true } });
+  if($('barSlider')){ $('barSlider').value = spacing; $('barValue').textContent = spacing; }
+  if(candles.length >= 100){
+    const fromTime = candles[candles.length-100].time;
+    const toTime = candles[candles.length-1].time;
+    try{
+      if(chart.timeScale().setVisibleRange) chart.timeScale().setVisibleRange({ from: fromTime, to: toTime });
+      else chart.timeScale().fitContent();
+    }catch(e){ chart.timeScale().fitContent(); }
+    if($('candlesShown')) $('candlesShown').textContent = '100';
+  }else{
+    chart.timeScale().fitContent();
+  }
+}
+applyDense100();
+
+/* wire slider */
+if($('barSlider')) $('barSlider').addEventListener('input',(e)=>{ const v=Number(e.target.value||12); chart.applyOptions({ timeScale:{ barSpacing:v } }); if($('barValue')) $('barValue').textContent = v; });
+
+/* ===================== Live Candle Simulation ===================== */
+function startLive(){
+  if(live.intervalId) return;
+  const last = candles[candles.length-1];
+  const base = last ? last.close : 2650000000;
+  const nowSec = Math.floor(Date.now()/1000);
+  live.sec = last && last.time >= nowSec ? last.time + 1 : nowSec;
+  const c = { time: live.sec, open: base, high: base, low: base, close: base };
+  candles.push(c);
+  if(candles.length>2000) candles.shift();
+  live.obj = c;
+  series.update(c);
+  live.ticks = 0;
+
+  live.intervalId = setI(()=> {
+    live.ticks++;
+    // small random movement
+    live.obj.close += (coin()?1:-1) * rand(1,800);
+    live.obj.high = Math.max(live.obj.high, live.obj.close);
+    live.obj.low = Math.min(live.obj.low, live.obj.close);
+    series.update({ time: live.obj.time, open: live.obj.open, high: live.obj.high, low: live.obj.low, close: live.obj.close });
+    updateUIPrice();
+    applyDense100();
+
+    if(live.ticks >= 60){
+      clearI(live.intervalId); live.intervalId = null;
+      finalizeRound();
+    }
+  }, 1000);
+}
+startLive();
+
+/* finalize round */
+function finalizeRound(){
+  // nudge
+  live.obj.close += (coin()?1:-1) * rand(500,10000);
+  series.update({ time: live.obj.time, open: live.obj.open, high: live.obj.high, low: live.obj.low, close: live.obj.close });
+
+  const up = live.obj.close >= live.obj.open;
+  lastResults.unshift(up);
+  if(lastResults.length>100) lastResults.pop();
+
+  // payouts
+  const winners = roundBets.filter(b => b.side === (up ? 'UP' : 'DOWN'));
+  const losers = roundBets.filter(b => b.side !== (up ? 'UP':'DOWN'));
+  const winSum = winners.reduce((a,b)=>a+b.amount,0);
+  const loseSum = losers.reduce((a,b)=>a+b.amount,0);
+  const payout = Math.round(winSum * 2);
+  if(winSum > 0) balance += payout;
+  renderBalance();
+
+  // overlay & toast
+  if(roundBets.length > 0) showResultOverlay(up ? 'WIN' : 'LOSE', payout, loseSum, up ? 'TĂNG' : 'GIẢM');
+
+  renderLast50();
+  addRoundLog(up);
+
+  // reset round bets
+  roundBets = [];
+
+  // cooldown 10s
+  let cd = 10; $('roundBadge').textContent = 'COOLDOWN';
+  const cdId = setI(()=> {
+    cd--; if($('roundCountdown')) $('roundCountdown').textContent = `00:${String(cd).padStart(2,'0')}`;
+    if(cd <= 0){ clearI(cdId); $('roundBadge').textContent = 'OPEN'; roundIndex++; startLive(); hideResultOverlay(); }
+  }, 1000);
+}
+
+/* ===================== UI: price, balance, result overlay ===================== */
+function updateUIPrice(){
+  const k = candles[candles.length-1];
+  if(!k) return;
+  if($('pxNowBox')) $('pxNowBox').textContent = fmt(k.close) + ' đ';
+  if($('pxDiffBox')){ const diff = k.close - k.open; $('pxDiffBox').textContent = (diff>=0?'+':'') + fmt(diff) + ' đ'; $('pxDiffBox').style.color = diff>=0 ? 'var(--up)' : 'var(--down)'; }
+  if($('timerRing')) $('timerRing').textContent = Math.max(0, 60 - (live.ticks || 0));
+  const left = Math.max(0, 60 - (live.ticks || 0));
+  const pct = Math.round((60 - left)/60 * 100);
+  const prog = $('roundProgress'); if(prog) prog.style.width = pct + '%';
+  if($('priceTag')) $('priceTag').textContent = fmt(k.close) + '.00';
+}
+
+function renderBalance(){
+  if($('balanceBox')) $('balanceBox').textContent = fmt(balance) + ' đ';
+  if($('balanceText')) $('balanceText').textContent = fmt(balance) + ' đ';
+  let r = '—';
+  if(balance >= 1_000_000_000) r = 'Đá quý';
+  else if(balance >= 100_000_000) r = 'Kim cương';
+  else if(balance >= 10_000_000) r = 'Vàng';
+  else if(balance >= 1_000_000) r = 'Bạc';
+  else if(balance > 0) r = 'Đồng';
+  $('rankText') && ($('rankText').textContent = r);
+}
+
+/* result overlay */
+function showResultOverlay(type, profit=0, lose=0, side='TĂNG'){
+  const overlay = $('resultOverlay');
+  const box = $('resultBox');
+  const title = $('resTitle'); const amt = $('resAmt'); const sub = $('resSub');
+  if(!overlay||!box) return;
+  box.classList.remove('res-win','res-lose');
+  if(type === 'WIN'){ box.classList.add('res-win'); title.textContent = 'THẮNG'; amt.textContent = `+${fmt(profit)} đ`; sub.textContent = `Kết quả: ${side}`; }
+  else { box.classList.add('res-lose'); title.textContent = 'THUA'; amt.textContent = `-${fmt(lose)} đ`; sub.textContent = `Kết quả: ${side}`; }
+  overlay.style.display = 'flex';
+  setT(()=> box.style.transform = 'translateZ(0) scale(1.02)', 40);
+  setT(()=> box.style.transform = 'none', 400);
+  setT(()=> { overlay.style.display = 'none'; box.style.transform = 'none'; }, 10000);
+}
+function hideResultOverlay(){ const overlay = $('resultOverlay'); if(overlay) overlay.style.display = 'none'; }
+
+/* toast center */
+const toastEl = $('toastCenter'); let toastTimer = null;
+function showToast(msg, kind='info', dur=2500){
+  if(!toastEl) return;
+  toastEl.textContent = msg;
+  toastEl.style.borderColor = (kind==='up')? '#197a5a' : (kind==='down')? '#7a2a2a' : '#2a3f52';
+  toastEl.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setT(()=> toastEl.classList.remove('show'), dur);
+}
+
+/* ===================== Betting UI ===================== */
+let currentSide = 'UP';
+function setSide(s){
+  currentSide = s;
+  document.querySelectorAll('.side-toggle button').forEach(b=>b.classList.remove('active'));
+  if(s==='UP'){ $('btnUp').classList.add('active'); $('btnUp').setAttribute('aria-pressed','true'); $('btnDown').setAttribute('aria-pressed','false'); }
+  else { $('btnDown').classList.add('active'); $('btnDown').setAttribute('aria-pressed','true'); $('btnUp').setAttribute('aria-pressed','false'); }
+}
+$('btnUp') && $('btnUp').addEventListener('click', ()=> setSide('UP'));
+$('btnDown') && $('btnDown').addEventListener('click', ()=> setSide('DOWN'));
+
+/* chip amounts */
+document.querySelectorAll('.amount').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const v = btn.getAttribute('data-amt');
+    if(v === 'allin') $('betAmount').value = balance;
+    else $('betAmount').value = v;
+    renderMyBetLine();
+  });
+});
+
+/* place bet */
+function placeBet(dir){
+  if(live.ticks >= 55){ showToast('Đang khoá đặt (10s cuối).'); return; }
+  const amt = Number(($('betAmount').value||0));
+  if(!amt || amt <= 0){ showToast('Chọn số tiền trước khi đặt','warn'); return; }
+  if(amt > balance){ showToast('Số dư không đủ','warn'); return; }
+  balance -= amt; renderBalance();
+  roundBets.push({ side: dir === 'UP' ? 'UP' : 'DOWN', amount: amt, time: new Date().toLocaleTimeString('vi-VN') });
+  addPlayerEntry({ name: 'Bạn', side: dir === 'UP' ? 'buy' : 'sell', amount: amt, time: new Date().toLocaleTimeString('vi-VN') });
+  renderMyBetLine();
+  showToast(`Đã đặt ${dir === 'UP' ? 'TĂNG' : 'GIẢM'} • ${fmt(amt)} đ`, dir === 'UP' ? 'up' : 'down', 2500);
+}
+$('placeUp') && $('placeUp').addEventListener('click', ()=> placeBet('UP'));
+$('placeDown') && $('placeDown').addEventListener('click', ()=> placeBet('DOWN'));
+$('btnUp') && $('btnUp').addEventListener('dblclick', ()=> { if(Number($('betAmount').value||0) > 0) placeBet('UP'); });
+$('btnDown') && $('btnDown').addEventListener('dblclick', ()=> { if(Number($('betAmount').value||0) > 0) placeBet('DOWN'); });
+
+function renderMyBetLine(){
+  const v = Number(($('betAmount') && $('betAmount').value) || 0);
+  const lbl = currentSide === 'UP' ? 'TĂNG' : 'GIẢM';
+  if($('myBetLine')) $('myBetLine').textContent = v>0 ? `Bạn chọn: ${lbl} • ${fmt(v)} đ` : 'Bạn chưa đặt cược';
+}
+
+/* enable enter key to place */
+$('betAmount') && $('betAmount').addEventListener('keypress', (e)=>{ if(e.key==='Enter'){ if(currentSide==='UP') placeBet('UP'); else placeBet('DOWN'); } });
+
+/* ===================== Players Feed (bottom-right) ===================== */
+const playersList = $('playersList'); // right sidebar (we will hide it)
+const feedRightList = $('feedRightList'); // bottom-right compact feed
+
+function nameGen(){
+  const HO = ["Nguyễn","Trần","Lê","Phạm","Hoàng","Huỳnh","Phan","Vũ","Võ","Đặng","Bùi","Đỗ","Hồ","Ngô","Dương","Lý"];
+  const DEM = ['Văn','Hữu','Đức','Gia','Quang','Minh','Anh','Hoàng','Ngọc','Thế','Xuân','Trọng'];
+  const TEN = ['Nam','An','Bình','Cường','Dũng','Hải','Hưng','Khoa','Khánh','Kiên','Lâm','Long','Minh','Nguyên','Nhật'];
+  return `${HO[rand(0,HO.length-1)]} ${DEM[rand(0,DEM.length-1)]} ${TEN[rand(0,TEN.length-1)]}`;
+}
+function addPlayerEntry(data){
+  const side = data.side || (coin() ? 'buy' : 'sell');
+  const name = data.name || nameGen();
+  const amt = data.amount || Math.round(rand(50000,1000000000) * 0.7);
+  const time = data.time || new Date().toLocaleTimeString('vi-VN');
+
+  // keep updating right sidebar list for compatibility (but it will be hidden if user requested)
+  if(playersList){
+    const el = document.createElement('div');
+    el.className = 'feed-item';
+    el.innerHTML = `<div class="meta"><div style="display:flex;align-items:center"><div class="dot ${side==='buy'?'buy':'sell'}"></div><div style="font-weight:800">${name}</div></div><div style="color:#94a3b8;font-size:12px;margin-top:6px">${time}</div></div><div style="text-align:right;min-width:110px">${fmt(amt)} đ</div>`;
+    playersList.prepend(el);
+    setT(()=>{ if(el && el.parentNode) el.parentNode.removeChild(el); }, 18000);
+    while(playersList.children.length > MAX_PLAYERS) playersList.removeChild(playersList.lastChild);
+  }
+
+  // bottom-right compact feed
+  if(feedRightList){
+    const el2 = document.createElement('div');
+    el2.className = 'feed-item';
+    el2.style.fontSize = '13px';
+    el2.innerHTML = `<div style="display:flex;align-items:center;gap:8px"><div class="dot ${side==='buy'?'buy':'sell'}" style="width:8px;height:8px"></div><div style="font-weight:800">${name}</div></div><div style="text-align:right;min-width:90px">${fmt(amt)} đ</div>`;
+    feedRightList.prepend(el2);
+    setT(()=>{ if(el2 && el2.parentNode) el2.parentNode.removeChild(el2); }, 20000);
+    while(feedRightList.children.length > 8) feedRightList.removeChild(feedRightList.lastChild);
+  }
+}
+
+// periodic fake entries
+for(let i=0;i<5;i++) setT(()=> addPlayerEntry({}), i*300);
+setI(()=> addPlayerEntry({}), 3000);
+
+// clock for feed (include feedClockRight)
+setI(()=> { const f = $('feedClock'); if(f) f.textContent = new Date().toLocaleTimeString('vi-VN'); const g = $('feedClockRight'); if(g) g.textContent = new Date().toLocaleTimeString('vi-VN').slice(0,5); }, 1000);
+
+/* ===================== Deposit / Withdraw Logic ===================== */
+let deposits = [];
+let withdrawals = [];
+
+/* copy STK */
+$('copyStk') && $('copyStk').addEventListener('click', async ()=>{
+  const txt = ($('stkNumber') && $('stkNumber').textContent || '').trim();
+  if(!txt) return alert('Không tìm thấy STK');
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(txt); alert('Đã sao chép STK: ' + txt); return; }
+  }catch(e){}
+  try{ const ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); alert('Đã sao chép STK: ' + txt); }catch(e){ alert('Không thể sao chép — vui lòng copy thủ công'); }
+});
+
+/* dep chip quick */
+document.querySelectorAll('.dep-chip').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    const v = btn.getAttribute('data-amt');
+    if(v === 'allin') $('depAmount').value = balance;
+    else $('depAmount').value = v;
+  });
+});
+
+/* preview image */
+$('depFile') && $('depFile').addEventListener('change', (e)=>{
+  const f = e.target.files[0], img = $('depPreview');
+  if(!f){ if(img){ img.style.display='none'; img.src=''; } return; }
+  img.src = URL.createObjectURL(f); img.style.display = 'block';
+  img.onload = ()=> URL.revokeObjectURL(img.src);
+});
+
+/* handle deposit submit */
+$('depSubmit') && $('depSubmit').addEventListener('click', ()=>{
+  const amt = Number(($('depAmount').value||'').toString().replace(/[^\d]/g,'')) || 0;
+  const file = $('depFile').files && $('depFile').files[0];
+  if(!amt || amt <= 0) return alert('Nhập số tiền hợp lệ');
+  if(!file) return alert('Vui lòng tải ảnh biên lai');
+  const tx = { id: Date.now(), amount: amt, time: new Date().toLocaleString('vi-VN'), status: 'ĐANG DUYỆT' };
+  deposits.unshift(tx);
+  renderDepList();
+  if($('depPreview')) { $('depPreview').style.display='none'; $('depPreview').src=''; }
+  if($('depFile')) $('depFile').value = '';
+  if($('depAmount')) $('depAmount').value = '';
+  if($('modalDep')) $('modalDep').style.display = 'none';
+  showToast('Yêu cầu nạp đã gửi. Chờ duyệt ~1 phút','info',3000);
+  setT(()=> {
+    const t = deposits.find(x=>x.id===tx.id);
+    if(!t) return;
+    t.status = 'THÀNH CÔNG';
+    balance += t.amount;
+    renderDepList();
+    renderBalance();
+    showToast(`Nạp ${fmt(t.amount)} đ thành công`, 'up', 4000);
+  }, 60 * 1000);
+});
+
+function renderDepList(){
+  const box = $('depList'); if(!box) return; box.innerHTML = '';
+  for(const d of deposits){
+    const el = document.createElement('div'); el.className = 'tx-item';
+    el.innerHTML = `<div><div style="font-weight:800">+${fmt(d.amount)} đ</div><div class="muted">${d.time}</div></div><div style="font-weight:800;color:${d.status==='ĐANG DUYỆT'?'#f59e0b':'#22c55e'}">${d.status}</div>`;
+    box.appendChild(el);
+  }
+}
+
+/* withdraw handlers */
+$('wBtn') && $('wBtn').addEventListener('click', ()=>{
+  const bank = ($('wBank').value||'').trim(), acc = ($('wAcc').value||'').trim(), name = ($('wName').value||'').trim();
+  const amt = Number(($('wAmount').value||'').toString().replace(/[^\d]/g,'')) || 0;
+  if(!bank || !acc || !name || !amt) return alert('Điền đủ thông tin rút');
+  if(amt > balance) return alert('Số dư không đủ');
+  const tx = { id: Date.now(), bank, acc, name, amount: amt, time: new Date().toLocaleTimeString('vi-VN'), status: 'ĐANG XỬ LÝ' };
+  withdrawals.unshift(tx);
+  balance -= amt; renderWitList(); renderBalance();
+  if($('modalWit')) $('modalWit').style.display = 'none';
+  showToast('Tạo lệnh rút. Đang xử lý ~1 giờ','info',4000);
+  setT(()=> {
+    const t = withdrawals.find(x=>x.id===tx.id); if(!t) return;
+    t.status = 'THÀNH CÔNG';
+    renderWitList();
+    showToast(`Rút ${fmt(t.amount)} đ THÀNH CÔNG`, 'up', 4000);
+  }, 60 * 60 * 1000);
+});
+
+function renderWitList(){
+  const box = $('witList'); if(!box) return; box.innerHTML = '';
+  for(const w of withdrawals){
+    const el = document.createElement('div'); el.className='tx-item';
+    el.innerHTML = `<div><div style="font-weight:800">-${fmt(w.amount)} đ</div><div class="muted">${w.bank} • ${w.acc} • ${w.name} • ${w.time}</div></div><div style="font-weight:800;color:${w.status==='ĐANG XỬ LÝ'?'#f59e0b':'#22c55e'}">${w.status}</div>`;
+    box.appendChild(el);
+  }
+}
+
+/* open/close modals */
+$('openDepHeader') && $('openDepHeader').addEventListener('click', ()=> $('modalDep').style.display='flex');
+$('openWitHeader') && $('openWitHeader').addEventListener('click', ()=> $('modalWit').style.display='flex');
+$('openDep2') && $('openDep2').addEventListener('click', ()=> $('modalDep').style.display='flex');
+$('openWit2') && $('openWit2').addEventListener('click', ()=> $('modalWit').style.display='flex');
+$('closeDep') && $('closeDep').addEventListener('click', ()=> $('modalDep').style.display='none');
+$('depCancel') && $('depCancel').addEventListener('click', ()=> $('modalDep').style.display='none');
+$('closeWit') && $('closeWit').addEventListener('click', ()=> $('modalWit').style.display='none');
+$('wCancel') && $('wCancel').addEventListener('click', ()=> $('modalWit').style.display='none');
+
+/* ===================== History (last50) ===================== */
+function renderLast50(){
+  const box = $('last50'); if(!box) return;
+  box.innerHTML = '';
+  const COUNT = 50;
+  const snapshot = lastResults.slice(0, COUNT);
+  for(let i=0;i<COUNT;i++){
+    const val = snapshot[i];
+    const el = document.createElement('div');
+    el.className = 'dot ' + (val === undefined ? 'empty' : (val ? 'win' : 'lose'));
+    box.appendChild(el);
+  }
+  const wins = snapshot.filter(x=>x===true).length;
+  const loses = snapshot.filter(x=>x===false).length;
+  const lbl = document.createElement('div'); lbl.className = 'history-label'; lbl.textContent = `${wins} Thắng • ${loses} Thua (50 phiên gần nhất)`; box.appendChild(lbl);
+}
+function addRoundLog(up){
+  let logArea = $('roundLog');
+  if(!logArea){
+    const c = document.createElement('div'); c.id = 'roundLog'; c.style.maxHeight='220px'; c.style.overflow='auto'; c.style.marginTop='8px';
+    const parentCard = document.querySelector('.chart-wrap .card') || document.querySelector('.chart-wrap');
+    parentCard && parentCard.appendChild(c);
+    logArea = $('roundLog');
+  }
+  const div = document.createElement('div'); div.style.padding='8px'; div.style.marginBottom='6px'; div.style.background='rgba(255,255,255,0.02)'; div.style.borderRadius='8px'; div.textContent = `#${roundIndex} • ${up ? 'TĂNG' : 'GIẢM'} • ${new Date().toLocaleString('vi-VN')}`;
+  logArea.prepend(div);
+  setT(()=> { if(div && div.parentNode) div.parentNode.removeChild(div); }, 30*1000);
+  while (logArea.children.length > 10) logArea.removeChild(logArea.lastChild);
+}
+
+/* ===================== Sentiment percent animation ===================== */
+let smoothBuy = 50;
+let targetBuy = 50;
+function calcTargetPercent(){
+  const completed = lastResults.slice(0,5);
+  const upCount = completed.filter(Boolean).length;
+  let compBias = (upCount - (5 - upCount)) * 3;
+  let liveDelta = 0;
+  const cur = candles[candles.length-1];
+  if(cur) liveDelta = (cur.close - cur.open) / Math.max(1, cur.open);
+  const liveBias = Math.round(liveDelta * 300000);
+  let calc = 50 + compBias + liveBias;
+  if(liveDelta > 0 && calc <= 50) calc = 51;
+  if(liveDelta < 0 && calc >= 50) calc = 49;
+  calc = clamp(Math.round(calc), 1, 99);
+  targetBuy = calc;
+}
+function animateSentiment(){
+  calcTargetPercent();
+  smoothBuy = smoothBuy + (targetBuy - smoothBuy) * 0.12;
+  const buy = Math.round(smoothBuy);
+  const sell = 100 - buy;
+  if($('buyFill')) $('buyFill').style.width = buy + '%';
+  if($('sellFill')) $('sellFill').style.width = sell + '%';
+  if($('buyLabel')) $('buyLabel').textContent = 'MUA ' + buy + '%';
+  if($('sellLabel')) $('sellLabel').textContent = 'BÁN ' + sell + '%';
+  requestAnimationFrame(animateSentiment);
+}
+requestAnimationFrame(animateSentiment);
+
+/* ===================== History/visual adjustments ===================== */
+function recomputeSpacingFor100(){
+  const width = chartEl.clientWidth || (window.innerWidth * 0.6);
+  let spacing = Math.floor(width / 100);
+  spacing = clamp(spacing, 2, 18);
+  chart.applyOptions({ timeScale: { barSpacing: spacing } });
+  if($('barValue')) $('barValue').textContent = spacing;
+  if($('barSlider')) $('barSlider').value = spacing;
+  applyDense100();
+}
+let resizeTimer = null;
+window.addEventListener('resize', ()=>{ clearTimeout(resizeTimer); resizeTimer = setTimeout(()=> recomputeSpacingFor100(), 180); });
+
+/* ===================== Misc: initial display values ===================== */
+$('candlesShown') && ($('candlesShown').textContent = '100');
+$('visibleCount') && ($('visibleCount').textContent = '100');
+renderBalance();
+renderLast50();
+
+/* ===================== Small withdraw notifications (left top) ===================== */
+function showWithdrawNotif(){
+  const notifWrap = $('notifWrapper'); if(!notifWrap) return;
+  const name = nameGen();
+  const amount = rand(100000000,10000000000).toLocaleString('vi-VN');
+  const el = document.createElement('div'); el.style.background = 'linear-gradient(90deg,#10b981,#059669)'; el.style.color = '#fff'; el.style.padding = '8px'; el.style.borderRadius = '8px'; el.style.marginBottom = '6px';
+  el.innerHTML = `<strong>${name}</strong> <span style="float:right">-${amount} đ</span>`;
+  notifWrap.prepend(el);
+  setT(()=> { if(el && el.parentNode) el.parentNode.removeChild(el); }, 10000);
+}
+setI(()=> showWithdrawNotif(), 12000);
+showWithdrawNotif();
+
+/* ===================== Cleanup ===================== */
+window.addEventListener('beforeunload', ()=> { clearAllTimers(); if(live.intervalId) clearI(live.intervalId); });
+
+/* ===================== Expose for debug ===================== */
+window.__APP = { chart, series, candles, startLive, recomputeSpacingFor100, placeBet: placeBet, balance };
+
+/* ===================== Optional: hide right sidebar feed for more chart space ===================== */
+(function ensureSingleFeed(){
+  const rightFeed = document.querySelector('#playersList');
+  if(rightFeed && rightFeed.parentElement){
+    rightFeed.parentElement.style.display = 'none';
+    const feedCard = rightFeed.closest('.feed-card');
+    if(feedCard) feedCard.style.display = 'none';
+    const chartCard = document.getElementById('chartCard');
+    if(chartCard) chartCard.classList.add('wide');
+  }
+})();
+
+/* ===================== ensure 500 candles helper ===================== */
+function ensure500(){ if(candles.length < 500) seedCandles(500); applyDense100(); }
+window.ensure500 = ensure500;
+
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Nút hỗ trợ (Bitcoin • ZALO 0348308336)</title>
+
+  <!-- Font Awesome để dùng icon Bitcoin -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+
+  <style>
+    :root{
+      --btn-size: 46px;            /* kích thước nút tròn (nhỏ hơn ngón tay) */
+      --shadow: 0 10px 24px rgba(2,6,23,.25);
+      --btc-orange: #f7931a;
+    }
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu}
+
+    /* Khối bám góc trái dưới */
+    .cs-wrap{
+      position:fixed; left:16px; bottom:16px; z-index:99999;
+    }
+
+    /* Nút: lúc đầu chỉ tròn nhỏ, hover/chạm mới bung ra thấy chữ */
+    .cs-btn{
+      display:flex; align-items:center;
+      background:#fff; color:#0f172a; text-decoration:none;
+      border-radius:999px; box-shadow:var(--shadow);
+      overflow:hidden; white-space:nowrap;
+      height:var(--btn-size);
+      max-width:var(--btn-size);  /* lúc đầu chỉ bằng hình tròn */
+      transition:max-width .28s ease, box-shadow .2s ease, transform .2s ease, padding .2s ease;
+      padding:6px;                 /* chỉ viền quanh icon */
+    }
+    .cs-btn:hover { 
+      max-width: 260px;            /* bung ra để lộ chữ */
+      padding:6px 12px;
+      transform: translateY(-1px);
+    }
+
+    /* Vùng icon tròn */
+    .cs-icon{
+      width:calc(var(--btn-size) - 12px);
+      height:calc(var(--btn-size) - 12px);
+      min-width:calc(var(--btn-size) - 12px);
+      border-radius:999px;
+      display:grid; place-items:center;
+      background:var(--btc-orange); color:#fff; font-size:18px;
+      position:relative; isolation:isolate;
+    }
+
+    /* Hiệu ứng pulse nhẹ để hút mắt */
+    .cs-icon::after{
+      content:""; position:absolute; inset:-6px; border-radius:999px;
+      border:2px solid rgba(247,147,26,.35);
+      animation:pulse 1.8s ease-out infinite; z-index:-1;
+    }
+    @keyframes pulse{0%{transform:scale(.8);opacity:1}100%{transform:scale(1.4);opacity:0}}
+
+    /* Nhãn số điện thoại – ẩn mờ trước khi hover */
+    .cs-label{
+      margin-left:10px; font-size:14px; font-weight:700;
+      opacity:0; transition:opacity .22s ease;
+    }
+    .cs-btn:hover .cs-label{ opacity:1; }
+
+    /* Mobile: tăng vùng chạm một chút */
+    @media (max-width:520px){
+      :root{ --btn-size: 50px; }
+      .cs-wrap{ left:12px; bottom:12px; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Nút hỗ trợ -->
+  <div class="cs-wrap">
+    <a class="cs-btn" href="https://www.facebook.com/profile.php?id=61553714475311" target="_blank" rel="noopener" aria-label="Mở Facebook CSKH">
+      <span class="cs-icon"><i class="fa-brands fa-btc"></i></span>
+      <span class="cs-label">ZALO 0348308336</span>
+    </a>
+  </div>
+
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Top Rút Tiền Hôm Nay</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu}
+
+    /* Nút vương miện (góc phải trên) */
+    .king-fab{
+      position:fixed; right:16px; top:16px; z-index:99999;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      width:64px; height:64px; border-radius:50%;
+      background:#fff;
+      box-shadow:0 12px 30px rgba(0,0,0,.25);
+      cursor:pointer; border:none; font-size:20px; overflow:hidden;
+    }
+    .king-fab i{
+      color:#f59e0b; font-size:22px;
+      text-shadow:0 0 6px #fbbf24, 0 0 12px #facc15;
+      animation:glow 1.5s ease-in-out infinite alternate;
+    }
+    @keyframes glow{
+      from{text-shadow:0 0 6px #fbbf24, 0 0 12px #facc15}
+      to{text-shadow:0 0 12px #facc15, 0 0 20px #fde047}
+    }
+    .king-fab .label{font-size:10px;font-weight:600;color:#111;margin-top:2px}
+
+    /* Popup top 3 (nền đen) */
+    .top-box{
+      position:fixed; right:16px; top:90px; z-index:99998;
+      width:320px; background:#000; color:#fff;
+      border-radius:16px;
+      box-shadow:0 12px 30px rgba(0,0,0,.5);
+      padding:16px; display:none;
+      animation:fadeIn .3s ease;
+    }
+    @keyframes fadeIn{
+      from{opacity:0; transform:translateY(-10px)}
+      to{opacity:1; transform:translateY(0)}
+    }
+    .top-title{font-size:16px;font-weight:700;margin-bottom:12px;text-align:center}
+    .top-item{
+      display:flex; align-items:center; justify-content:space-between;
+      padding:8px 0; border-bottom:1px solid #333; font-size:14px;
+    }
+    .top-item:last-child{border-bottom:none}
+    .rank-icon{margin-right:8px;font-size:16px}
+    .gold{color:#f59e0b;text-shadow:0 0 6px #fbbf24}
+    .diamond{color:#3b82f6;text-shadow:0 0 6px #60a5fa}
+    .silver{color:#9ca3af;text-shadow:0 0 6px #d1d5db}
+
+    .footer-row{
+      margin-top:8px; font-size:12px; color:#cbd5e1; display:flex; justify-content:space-between;
+      border-top:1px solid #333; padding-top:8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Nút vương miện -->
+  <button id="kingFab" class="king-fab" aria-label="Xem top rút tiền hôm nay">
+    <i class="fa-solid fa-crown"></i>
+    <span class="label">Xếp hạng</span>
+  </button>
+
+  <!-- Bảng Top 3 -->
+  <div id="topBox" class="top-box" role="dialog" aria-modal="true" aria-labelledby="topTitle">
+    <div id="topTitle" class="top-title">Top 3 rút tiền hôm nay</div>
+    <div id="topList"></div>
+    <div class="footer-row">
+      <span id="lastUpdate">Cập nhật: —</span>
+      <span id="closeBtn" style="cursor:pointer;opacity:.9">Đóng</span>
+    </div>
+  </div>
+
+  <script>
+    // Danh sách tên đầy đủ (có Nguyễn Thị Linh)
+    const NAMES = [
+      "Nguyễn Thị Linh","Trần Văn Hùng","Phạm Thị Hoa","Lê Văn Minh","Hoàng Thị Lan",
+      "Đỗ Văn Tuấn","Bùi Thị Hạnh","Vũ Văn Nam","Ngô Thị Mai","Đặng Văn Long",
+      "Nguyễn Văn Khánh","Trần Thị Thu","Phạm Văn Hải","Lê Thị Ngọc","Hoàng Văn Phúc",
+      "Đỗ Thị Yến","Bùi Văn Quang","Vũ Thị Hương","Ngô Văn Kiên","Đặng Thị Phương",
+      "Phan Thị Thanh","Tạ Văn Dũng","Đinh Thị Hồng","Chu Văn Cường","Lý Thị Thuỷ"
+    ];
+
+    const STORAGE_DATE = "topDate_v2";
+    const STORAGE_DATA = "topData_v2";
+
+    // Lấy 3 tên ngẫu nhiên, không trùng
+    function pickRandomNames(arr, count){
+      const pool = [...arr];
+      const res = [];
+      for(let i=0;i<count;i++){
+        const idx = Math.floor(Math.random()*pool.length);
+        res.push(pool.splice(idx,1)[0]);
+      }
+      return res;
+    }
+
+    // Random số tiền: 1,000,000,000 → 10,000,000,000 (VNĐ)
+    function randomVND(){
+      const min = 1_000_000_000;
+      const max = 10_000_000_000;
+      return Math.floor(Math.random()*(max - min + 1)) + min;
+    }
+
+    // Format có dấu phẩy (ví dụ 1,239,000,232)
+    function formatVND(num){
+      return num.toLocaleString("en-US") + " VNĐ";
+    }
+
+    // Sinh dữ liệu Top 3: sắp xếp giảm dần theo tiền (Top 1 nhiều nhất)
+    function generateTop3(){
+      const picked = pickRandomNames(NAMES, 3);
+      const moneys = [randomVND(), randomVND(), randomVND()].sort((a,b)=>b-a);
+      return picked.map((name, i) => ({ name, amount: moneys[i] }));
+    }
+
+    // Lưu theo ngày (YYYY-MM-DD)
+    function saveTodayData(data){
+      const today = new Date().toISOString().slice(0,10);
+      localStorage.setItem(STORAGE_DATE, today);
+      localStorage.setItem(STORAGE_DATA, JSON.stringify(data));
+    }
+
+    // Nạp: nếu cùng ngày thì dùng dữ liệu cũ, khác ngày thì sinh mới
+    function loadTodayData(){
+      const today = new Date().toISOString().slice(0,10);
+      const savedDate = localStorage.getItem(STORAGE_DATE);
+      const savedData = localStorage.getItem(STORAGE_DATA);
+      if (savedDate === today && savedData){
+        try { return JSON.parse(savedData); } catch(e){}
+      }
+      const fresh = generateTop3();
+      saveTodayData(fresh);
+      return fresh;
+    }
+
+    // Render ra HTML
+    function renderTop3(){
+      const data = loadTodayData(); // [{name, amount}, ...] đã sắp xếp giảm dần
+      const icons = [
+        '<i class="fa-solid fa-crown rank-icon gold"></i>',
+        '<i class="fa-solid fa-gem rank-icon diamond"></i>',
+        '<i class="fa-solid fa-medal rank-icon silver"></i>'
+      ];
+      const list = document.getElementById("topList");
+      list.innerHTML = data.map((item, i) => `
+        <div class="top-item">
+          <div>${icons[i]} ${item.name}</div>
+          <div><b>${formatVND(item.amount)}</b></div>
+        </div>
+      `).join("");
+
+      const d = new Date(localStorage.getItem(STORAGE_DATE) || Date.now());
+      document.getElementById("lastUpdate").textContent =
+        "Cập nhật: " + d.toLocaleString("vi-VN");
+    }
+
+    // Toggle bảng
+    const fab = document.getElementById("kingFab");
+    const box = document.getElementById("topBox");
+    const closeBtn = document.getElementById("closeBtn");
+
+    fab.addEventListener("click", ()=>{
+      if (box.style.display === "block"){
+        box.style.display = "none";
+      } else {
+        renderTop3();
+        box.style.display = "block";
+      }
+    });
+
+    closeBtn.addEventListener("click", ()=> box.style.display = "none");
+    document.addEventListener("keydown", (e)=>{ if(e.key === "Escape") box.style.display = "none"; });
+    document.addEventListener("click", (e)=>{
+      if (box.style.display === "block" && !box.contains(e.target) && !fab.contains(e.target)){
+        box.style.display = "none";
+      }
+    });
+  </script>
+
+</body>
+</html>
